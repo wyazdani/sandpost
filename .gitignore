@@ -1,0 +1,8 @@
+**/.DS_Store
+node_modules
+certificate.crt
+private.key
+data
+logs
+.env
+frontend/build/
