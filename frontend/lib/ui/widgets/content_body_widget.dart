@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import 'package:provider/provider.dart';
 import 'package:sandbox/constants/sandbox_colors.dart';
 import 'package:sandbox/constants/sandbox_paddings.dart';
 import 'package:sandbox/constants/sandbox_text_style.dart';
 import 'package:sandbox/data-layer/providers/messages_provider.dart';
 import 'package:sandbox/ui/widgets/attachment_tile.dart';
+import 'package:sandbox/ui/widgets/email_html_view.dart';
 import 'package:sandbox/utils/date_time_utils.dart';
 
 class ContentBodyWidget extends StatefulWidget {
@@ -16,9 +16,30 @@ class ContentBodyWidget extends StatefulWidget {
 }
 
 class _ContentBodyWidgetState extends State<ContentBodyWidget> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// The email iframe receives mouse-wheel events itself; it forwards them here
+  /// so scrolling over the mail body still scrolls the whole pane.
+  void _scrollBy(double delta) {
+    if (!_scrollController.hasClients) {
+      return;
+    }
+    final ScrollPosition position = _scrollController.position;
+    _scrollController.jumpTo(
+      (position.pixels + delta).clamp(position.minScrollExtent, position.maxScrollExtent),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
+      controller: _scrollController,
       child: Column(
         children: [
           _buildContentBodyHeaderSection(),
@@ -100,14 +121,25 @@ class _ContentBodyWidgetState extends State<ContentBodyWidget> {
   }
 
   Widget _buildContentBodyHtmlSection() {
-    final body = context.read<MessagesProvider>().messageContentBody;
+    final provider = context.read<MessagesProvider>();
+    final body = provider.messageContentBody;
+
+    if (body == null) {
+      return const SizedBox.shrink();
+    }
 
     // Plain-text mails have no HTML part: show the text instead of a blank pane.
-    if (body != null && body.textHtml.trim().isEmpty) {
+    if (body.textHtml.trim().isEmpty) {
       return _buildContentBodyTextSection();
     }
 
-    return HtmlWidget(body?.textHtml ?? '');
+    return EmailHtmlView(
+      // A fresh frame per message (the document is set once when it is created).
+      key: ValueKey(provider.selectedMessage?.id),
+      html: body.textHtml,
+      attachments: provider.messageContent?.attachments ?? const [],
+      onWheelScroll: _scrollBy,
+    );
   }
 
   Widget _buildContentBodyTextSection() {

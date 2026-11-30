@@ -44,15 +44,41 @@ class _HomeScreenState extends State<HomeScreen> {
     });
     _scrollController = ScrollController();
     _scrollController.addListener(() {
-      if (_scrollController.position.atEdge) {
-        bool isBottom = _scrollController.position.pixels == _scrollController.position.maxScrollExtent;
-        if (isBottom) {
-          if (context.read<MessagesProvider>().hasNextPage) {
-            context.read<MessagesProvider>().getMessages();
-          }
+      if (!_scrollController.hasClients) {
+        return;
+      }
+      final ScrollPosition position = _scrollController.position;
+
+      // Load the next page when near the bottom. Exact equality
+      // (pixels == maxScrollExtent) is unreliable: scroll positions are
+      // fractional with browser zoom / high-DPI screens, so "the bottom" was
+      // often never hit exactly.
+      if (position.pixels >= position.maxScrollExtent - _loadMoreThreshold) {
+        final MessagesProvider provider = context.read<MessagesProvider>();
+        if (provider.hasNextPage) {
+          provider.getMessages();
         }
       }
     });
+  }
+
+  /// Pixels from the bottom at which the next page starts loading.
+  static const double _loadMoreThreshold = 150;
+
+  /// If the loaded tiles don't even fill the list (tall window, few results on
+  /// the first page) there is nothing to scroll, so no scroll event would ever
+  /// load more. Keep loading until the list overflows or the pages run out.
+  void _loadMoreIfListDoesNotFillViewport() {
+    if (!mounted || !_scrollController.hasClients) {
+      return;
+    }
+    final MessagesProvider provider = context.read<MessagesProvider>();
+    if (provider.messages.isEmpty || !provider.hasNextPage || provider.isLoading || provider.loadError != null) {
+      return;
+    }
+    if (_scrollController.position.maxScrollExtent <= 0) {
+      provider.getMessages();
+    }
   }
 
   @override
@@ -183,6 +209,9 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
     } else {
+      // After layout: does the list overflow? If not, fetch the next page.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadMoreIfListDoesNotFillViewport());
+
       return Expanded(
         child: ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),

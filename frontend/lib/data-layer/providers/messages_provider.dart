@@ -1,4 +1,5 @@
-import 'dart:html' as html;
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:sandbox/data-layer/models/message.dart';
 import 'package:sandbox/data-layer/models/message_attachment.dart';
@@ -9,6 +10,7 @@ import 'package:sandbox/data-layer/models/new_messages_response.dart';
 import 'package:sandbox/data-layer/models/standard_response.dart';
 import 'package:sandbox/data-layer/services/messages_service.dart';
 import 'package:sandbox/utils/message_list_utils.dart';
+import 'package:sandbox/utils/web_files.dart';
 
 enum MessageViewType { rendered, text, code }
 
@@ -336,28 +338,33 @@ class MessagesProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> downloadMessageAttachment(
+  /// Saves the attachment through the browser. Returns false when it could not
+  /// be fetched or saved, so the caller can tell the user.
+  Future<bool> downloadMessageAttachment(
     MessageAttachment attachment,
   ) async {
-    final fileContent =
-        await MessagesService.getMessageAttachmentContentBody(
-      messageAttachmentId: attachment.id,
-    );
+    try {
+      final Uint8List? bytes =
+          await MessagesService.getMessageAttachmentContentBody(
+        messageAttachmentId: attachment.id,
+      );
 
-    final blob = html.Blob([fileContent]);
+      if (bytes == null) {
+        return false;
+      }
 
-    final url =
-        html.Url.createObjectUrlFromBlob(blob);
+      saveBytesAsFile(
+        bytes,
+        attachment.filename.isEmpty ? 'attachment' : attachment.filename,
+        attachment.contentType,
+      );
 
-    final anchor = html.AnchorElement(
-      href: url,
-    )
-      ..target = 'blank'
-      ..download = attachment.filename;
-
-    anchor.click();
-
-    html.Url.revokeObjectUrl(url);
+      return true;
+    } catch (e, s) {
+      debugPrint('downloadMessageAttachment error: $e');
+      debugPrint('$s');
+      return false;
+    }
   }
 
   Future<void> deleteMessage({

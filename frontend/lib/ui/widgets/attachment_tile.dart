@@ -33,10 +33,17 @@ class AttachmentTile extends StatelessWidget {
             negativeButtonColor: SandboxColors.blue,
             negativeTitleColor: SandboxColors.white,
           );
-          if (confirmed ?? false) {
-            context.read<MessagesProvider>().downloadMessageAttachment(
+          if ((confirmed ?? false) && context.mounted) {
+            final bool saved = await context.read<MessagesProvider>().downloadMessageAttachment(
                   attachment,
                 );
+            if (!saved && context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Could not download "${attachment.filename}". Please try again.'),
+                ),
+              );
+            }
           }
         },
         splashColor: Colors.transparent,

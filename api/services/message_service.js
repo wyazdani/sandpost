@@ -81,7 +81,8 @@ export const addAttachmentToDb = async (
         message_id,
         filename,
         content_type,
-        size
+        size,
+        cid = ''
 ) => {
         const attachment = {
                 id,
@@ -89,6 +90,9 @@ export const addAttachmentToDb = async (
                 filename,
                 content_type,
                 size,
+                // Content-ID (without angle brackets) so the UI can resolve
+                // <img src="cid:..."> references to this attachment.
+                cid,
         };
 
         attachments.unshift(attachment);

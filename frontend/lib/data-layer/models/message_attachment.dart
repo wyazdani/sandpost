@@ -11,11 +11,17 @@ class MessageAttachment {
   @JsonKey(name: 'content_type')
   final String contentType;
 
+  /// Content-ID used by `<img src="cid:...">` in the mail body; empty for
+  /// ordinary attachments and for mail stored before this field existed.
+  @JsonKey(defaultValue: '')
+  final String cid;
+
   MessageAttachment({
     required this.id,
     required this.messageId,
     required this.filename,
     required this.contentType,
+    this.cid = '',
   });
 
   factory MessageAttachment.fromJson(Map<String, dynamic> json) => _$MessageAttachmentFromJson(json);

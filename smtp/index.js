@@ -37,13 +37,18 @@ async function saveAttachments(messageId, attachments, savedFiles) {
 			messageId,
 			attachment.filename ?? '',
 			attachment.contentType,
-			attachment.content.length
+			attachment.content.length,
+			// mailparser gives the Content-ID without angle brackets, or undefined
+			attachment.cid ?? ''
 		);
 	}
 }
 
 async function processEmail(raw, session) {
-	const parsed = await simpleParser(raw);
+	// keepCidLinks: leave <img src="cid:..."> as-is instead of inlining every
+	// image as a base64 data: URI (which bloats the stored HTML and the "code"
+	// view). The UI resolves cid: references against the stored attachments.
+	const parsed = await simpleParser(raw, { keepCidLinks: true });
 
 	const headersObject = {};
 	for (const [key, value] of parsed.headers) {

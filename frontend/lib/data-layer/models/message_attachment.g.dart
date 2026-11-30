@@ -12,6 +12,7 @@ MessageAttachment _$MessageAttachmentFromJson(Map<String, dynamic> json) =>
       messageId: json['message_id'] as String,
       filename: json['filename'] as String,
       contentType: json['content_type'] as String,
+      cid: json['cid'] as String? ?? '',
     );
 
 Map<String, dynamic> _$MessageAttachmentToJson(MessageAttachment instance) =>
@@ -20,4 +21,5 @@ Map<String, dynamic> _$MessageAttachmentToJson(MessageAttachment instance) =>
       'message_id': instance.messageId,
       'filename': instance.filename,
       'content_type': instance.contentType,
+      'cid': instance.cid,
     };
