@@ -1,227 +1,308 @@
-<img src="logo.png" alt="logo" width="200"/>
+<p align="center">
+  <img src="logo.png" alt="Sandpost" width="120"/>
+</p>
 
-# Sandpost SMTP Server Documentation
+<h1 align="center">Sandpost</h1>
 
-Sandpost SMTP is an open-source project designed for developers to self-host a mail server for testing purposes. It offers features like concurrent SSL, TLS, and unauthenticated servers, a web interface for reading emails, and an API for programmatic email management.
+<p align="center">
+  <b>A self-hosted SMTP sandbox for developers.</b><br/>
+  Catch every email your app sends, read it in a web UI, and fetch it from a REST API — nothing ever leaves your machine.
+</p>
 
-## Table of Contents
+<p align="center">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"/></a>
+  <img alt="Node" src="https://img.shields.io/badge/node-%E2%89%A518-339933?logo=node.js&logoColor=white"/>
+  <img alt="Flutter web" src="https://img.shields.io/badge/UI-Flutter%20web-02569B?logo=flutter&logoColor=white"/>
+  <img alt="Docker" src="https://img.shields.io/badge/docker-ready-2496ED?logo=docker&logoColor=white"/>
+</p>
 
-1. [Key Features](#1-key-features)
-2. [Quick Start](#2-quick-start)
-3. [Configuration](#3-configuration)
-4. [API Endpoints](#4-api-endpoints)
-5. [Troubleshooting](#5-troubleshooting)
-6. [Usage Examples](#6-usage-examples-client)
-7. [Valid alternatives](#7-valid-alternatives)
-8. [Contributions](#8-contributions)
+<p align="center">
+  <img src="docs/screenshot.png" alt="Sandpost web UI showing a caught HTML receipt email" width="860"/>
+</p>
 
-## 1. Key Features
+<p align="center">
+  <img src="docs/preview-mobile.png" alt="The same mail previewed at mobile width" width="860"/>
+</p>
 
-1. Concurrent SMTP Servers:
-   SSL, TLS, and no-authentication servers can run simultaneously.
-2. Web Interface:
-   A simple UI for viewing received emails.
-   Accessible at http://localhost:3000.
-3. API Access:
-   REST API for managing and retrieving emails.
-   Runs on port 3000.
-4. Authentication:
-   Unified username and password for SMTP servers and the web interface.
-   Credentials are stored in the `.env` file.
-5. High Customizability:
-   Extensive configuration options via the `.env` file.
-   Installation and Setup
-   You can set up Sandpost SMTP using npm or Docker.
+## Why Sandpost?
 
-## 2. Quick Start
+Testing sign-up, password-reset or receipt emails normally means either risking real inboxes or paying for a hosted fake-SMTP service. Sandpost is a single small server you run yourself:
 
-### Option 1: Using npm
+- point your app's SMTP settings at it,
+- send mail as usual,
+- open <http://localhost:3000> and see exactly what your users would see.
 
-1. Clone the repository and install npm packages:
+## Features
 
-   ```bash
-   git clone <repository-url> sandpost
-   cd sandpost
-   npm install
-   ```
+- **Three SMTP servers at once** — plain (no auth, port 25), implicit TLS (465) and STARTTLS (587). Enable only the ones you need.
+- **Faithful HTML rendering** — mail is shown in a locked-down sandboxed frame, so real CSS, tables and `cid:` inline images work, while scripts, forms and redirects in a hostile email stay inert.
+- **Responsive preview** — check how a mail looks on **Desktop**, **Tablet (768 px)** and **Mobile (375 px)** with one click. The mail is laid out at the real device width, so `@media` queries and fixed-width tables behave as they would on a phone.
+- **Plain-text and source views** — switch between rendered HTML, the text part and the raw HTML.
+- **Attachments** — list and download them.
+- **Live inbox** — new mail appears within seconds; search, pagination and infinite scroll included.
+- **REST API** — list, fetch and delete messages from your integration tests.
+- **Zero external services** — Node.js plus flat CSV files in `./data`. No database to install.
+- **One login** — the same username and password protect the web UI, the API and the authenticated SMTP servers.
 
-2. Build the web UI (it is not stored in the repository; needs Docker, or a local Flutter 3.44 install):
-   ```bash
-   ./frontend/flutter-docker.sh build web --release
-   ```
-3. (OPTIONAL) Configure the `.env` file (see details below).
-4. Start the server:
-   ```bash
-   npm start
-   ```
-5. Send emails to the sandbox SMTP server (see [examples](#6-usage-examples-client) below)
-6. Access the web interface at [http://localhost:3000]() using the credentials specified in the `.env` file (_ADMIN_USERNAME_ and _ADMIN_PASSWORD_).
+## Quick start (Docker)
 
-### Option 2: Using Docker
+```bash
+git clone https://github.com/wyazdani/sandpost.git
+cd sandpost
 
-1. Clone the repository:
-   ```bash
-   git clone <repository-url> sandpost
-   cd sandpost
-   ```
-2. Build the web UI (it is not stored in the repository; the container serves the `frontend/build/web` folder from your checkout):
-   ```bash
-   ./frontend/flutter-docker.sh build web --release
-   ```
-3. (OPTIONAL) Configure the `.env` file (see details below).
-4. Build and run the Docker container.
-   For the docker execution, environment variables are stored in the environment section of the docker.compose.yml file, see env variables setup below
-   ```bash
-   docker-compose -f docker-compose.yml up --build -d --force-recreate
-   ```
-5. Send emails to the sandbox SMTP server (see [examples](#6-usage-examples) below)
-6. Access the web interface at [http://localhost:3000]() using the credentials specified in the `.env` file (_ADMIN_USERNAME_ and _ADMIN_PASSWORD_).
+# 1. Build the web UI once. It is not stored in the repo.
+#    (needs only Docker; no local Flutter install)
+./frontend/flutter-docker.sh build web --release
 
-## 3. Configuration
+# 2. Start Sandpost
+docker compose up --build -d
+```
 
-The `.env` file is used to customize the behavior of Sandpost SMTP. Below is a detailed explanation of each configuration:
+Open <http://localhost:3000> and sign in with `root` / `root`, then send yourself a mail:
 
-| Variable                 | Default | Description                                                                   |
-| ------------------------ | ------- | ----------------------------------------------------------------------------- |
-| ADMIN_USERNAME           | root    | Username for authentication in the web app and SMTP servers                   |
-| ADMIN_PASSWORD           | root    | Password for authentication in the web app and SMTP servers                   |
-| ADMIN_PORT               | 3000    | Port for the API and web app                                                  |
-| UNSECURE_SMTP_PORT       | 25      | Port for the unauthenticated SMTP server                                      |
-| SMTP_PORT                | 465     | Port for the unauthenticated SMTP server                                      |
-| STARTTLS_PORT            | 587     | Port for the STARTTLS SMTP server                                             |
-| RUN_UNSECURE_SMTP_SERVER | true    | Set to true to enable the unauthenticated SMTP server (true/false)            |
-| RUN_SMTP_SERVER          | true    | Set to true to enable the SSL SMTP server (true/false)                        |
-| RUN_STARTTLS_SERVER      | true    | Set to true to enable the STARTTLS SMTP server (true/false)                   |
-| ENABLE_LOGGING           | true    | Set to true to enable logging of server activities and API calls (true/false) |
-| MAX_STORED_MESSAGES      | 1000000 | Maximum number of emails to store in memory                                   |
-| SMTP_KEY_FILE            |         | Path to the private key file for SSL/TLS. Required if SSL/TLS is enabled.     |
-| SMTP_CERT_FILE           |         | Path to the certificate file for SSL/TLS. Required if SSL/TLS is enabled.     |
+```bash
+curl --url smtp://localhost:25 \
+  --mail-from sender@example.com --mail-rcpt you@example.com \
+  --upload-file - <<'EOF'
+From: Sender <sender@example.com>
+To: you@example.com
+Subject: Hello from Sandpost
 
-## 4. API Endpoints
+It works!
+EOF
+```
 
-The API runs on port 3000 and provides endpoints for managing emails programmatically. API docs are WIP.
+> **Change the default credentials** in the `environment:` section of [docker-compose.yml](docker-compose.yml) before running Sandpost anywhere other than your own machine.
 
-## 5. Troubleshooting
+Stop it with `docker compose down`.
 
-- Cannot connect to SMTP servers:
-  Verify that the required ports (25, 465, 587) are not in use by another process.
-  Check the `.env` file for correct configurations.
-- Authentication issues:
-  Ensure ADMIN_USERNAME and ADMIN_PASSWORD are correctly set in the `.env` file.
-  Restart the server after updating the .env.
-- SSL/TLS setup:
-  Ensure `SMTP_KEY_FILE` and `SMTP_CERT_FILE` paths are valid and accessible.
+## Quick start (Node.js)
 
-## 6. Usage Examples (Client)
+Requires Node.js 18 or newer.
 
-#### NodeJS (`nodemailer` library)
+```bash
+git clone https://github.com/wyazdani/sandpost.git
+cd sandpost
+npm install
+./frontend/flutter-docker.sh build web --release   # build the web UI (see above)
+```
+
+Create a `.env` file in the project root — when running without Docker there are **no built-in defaults**, so these values are required:
+
+```ini
+ADMIN_USERNAME=root
+ADMIN_PASSWORD=change-me
+ADMIN_PORT=3000
+
+RUN_UNSECURE_SMTP_SERVER=true
+UNSECURE_SMTP_PORT=25
+RUN_SMTP_SERVER=true
+SMTP_PORT=465
+RUN_STARTTLS_SERVER=true
+STARTTLS_PORT=587
+
+ENABLE_LOGGING=true
+MAX_STORED_MESSAGES=1000000
+```
+
+Then:
+
+```bash
+npm start
+```
+
+> Ports below 1024 (25, 465, 587) can need elevated rights on Linux/macOS. Use higher ports, e.g. `UNSECURE_SMTP_PORT=2525`, if binding fails.
+
+## Configuration
+
+All settings are environment variables (a `.env` file, or the `environment:` block in `docker-compose.yml`).
+
+| Variable | Default (Docker) | Description |
+| --- | --- | --- |
+| `ADMIN_USERNAME` | `root` | Username for the web UI, the API and the authenticated SMTP servers |
+| `ADMIN_PASSWORD` | `root` | Matching password |
+| `ADMIN_PORT` | `3000` | Port for the web UI and API |
+| `RUN_UNSECURE_SMTP_SERVER` | `true` | Enable the plain SMTP server (no authentication) |
+| `UNSECURE_SMTP_PORT` | `25` | Port of the plain SMTP server |
+| `RUN_SMTP_SERVER` | `true` | Enable the implicit-TLS SMTP server (authentication required) |
+| `SMTP_PORT` | `465` | Port of the implicit-TLS server |
+| `RUN_STARTTLS_SERVER` | `true` | Enable the STARTTLS SMTP server (authentication required) |
+| `STARTTLS_PORT` | `587` | Port of the STARTTLS server |
+| `SMTP_KEY_FILE` | _empty_ | Path to a TLS private key (optional — a built-in self-signed certificate is used otherwise) |
+| `SMTP_CERT_FILE` | _empty_ | Path to the matching TLS certificate |
+| `ENABLE_LOGGING` | `true` | Log server activity and API calls |
+| `MAX_STORED_MESSAGES` | `1000000` | Upper limit for stored emails |
+
+Mail and attachments are stored under `./data` (CSV index + files in `data/uploads`). Delete that folder to start from an empty inbox.
+
+## Sending mail to Sandpost
+
+| Server | Port | Auth | TLS |
+| --- | --- | --- | --- |
+| Plain | 25 | none | none |
+| Implicit TLS | 465 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | yes (self-signed unless you supply a cert) |
+| STARTTLS | 587 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | upgrade with `STARTTLS` |
+
+Because the TLS certificate is self-signed by default, clients must be told not to verify it (shown below). For most local development the plain server on port 25 is the simplest choice.
+
+<details>
+<summary><b>Node.js — nodemailer</b></summary>
 
 ```javascript
 import nodemailer from 'nodemailer';
 
 const transporter = nodemailer.createTransport({
-	host: 'localhost',
-	port: 25,
-	secure: false,
-	tls: {
-		rejectUnauthorized: false,
-	},
+  host: 'localhost',
+  port: 25,
+  secure: false,
+  tls: { rejectUnauthorized: false },
 });
 
-const mailOptions = {
-	from: '"Sender Name" <your-email@example.com>',
-	to: 'recipient@example.com',
-	subject: 'Test Email',
-	text: 'Hello, this is a test email!',
-	html: `<b>Hello, this is a test email!</b>`,
-};
-
-transporter.sendMail(mailOptions, (error, info) => {
-	if (error) {
-		return console.log('An error occurred:', error);
-	}
-	console.log('Email sent:', info.response);
+await transporter.sendMail({
+  from: '"Sender Name" <sender@example.com>',
+  to: 'recipient@example.com',
+  subject: 'Test email',
+  text: 'Hello, this is a test email!',
+  html: '<b>Hello, this is a test email!</b>',
 });
 ```
 
-#### Python (`smtplib` and `email` libraries)
+For port 587 add `auth: { user: 'root', pass: 'root' }` and `requireTLS: true`.
+
+</details>
+
+<details>
+<summary><b>Python — smtplib</b></summary>
 
 ```python
 import smtplib
-from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-
-host = "localhost"
-port = 25
-
-sender_email = "your-email@example.com"
-recipient_email = "recipient@example.com"
-subject = "Test Email"
-text_body = "Hello, this is a test email!"
-html_body = "<b>Hello, this is a test email!</b>"
+from email.mime.text import MIMEText
 
 message = MIMEMultipart("alternative")
-message["From"] = f"Sender Name <{sender_email}>"
-message["To"] = recipient_email
-message["Subject"] = subject
+message["From"] = "Sender Name <sender@example.com>"
+message["To"] = "recipient@example.com"
+message["Subject"] = "Test email"
+message.attach(MIMEText("Hello, this is a test email!", "plain"))
+message.attach(MIMEText("<b>Hello, this is a test email!</b>", "html"))
 
-message.attach(MIMEText(text_body, "plain"))
-message.attach(MIMEText(html_body, "html"))
-
-try:
-    with smtplib.SMTP(host, port) as server:
-        server.starttls()  # Start TLS if needed
-        server.sendmail(sender_email, recipient_email, message.as_string())
-        print("Email sent successfully!")
-except Exception as e:
-    print(f"An error occurred: {e}")
+with smtplib.SMTP("localhost", 25) as server:
+    server.sendmail("sender@example.com", "recipient@example.com", message.as_string())
 ```
 
-#### Ruby (`mail` gem)
+</details>
+
+<details>
+<summary><b>Ruby — mail gem</b></summary>
 
 ```ruby
 require 'mail'
 
-# Mail setup
-options = {
-  address: 'localhost',
-  port: 25,
-  enable_starttls_auto: false # Disable TLS verification
-}
-
 Mail.defaults do
-  delivery_method :smtp, options
+  delivery_method :smtp, address: 'localhost', port: 25, enable_starttls_auto: false
 end
 
-# Create and send email
-mail = Mail.new do
-  from    'Sender Name <your-email@example.com>'
+Mail.deliver do
+  from    'Sender Name <sender@example.com>'
   to      'recipient@example.com'
-  subject 'Test Email'
-  text_part do
-    body 'Hello, this is a test email!'
-  end
+  subject 'Test email'
+  text_part { body 'Hello, this is a test email!' }
   html_part do
     content_type 'text/html; charset=UTF-8'
     body '<b>Hello, this is a test email!</b>'
   end
 end
-
-begin
-  mail.deliver!
-  puts "Email sent successfully!"
-rescue => e
-  puts "An error occurred: #{e}"
-end
 ```
 
-## 7. Valid alternatives
+</details>
 
-Here is a list of valid alternatives:
+<details>
+<summary><b>Laravel / PHP — <code>.env</code></b></summary>
 
-1. [Mailtrap Fake SMTP service](https://mailtrap.io/fake-smtp-server/)
-2. [MailHog](https://github.com/mailhog/MailHog)
+```ini
+MAIL_MAILER=smtp
+MAIL_HOST=localhost
+MAIL_PORT=25
+MAIL_ENCRYPTION=null
+```
 
-## 8. Contributions
+</details>
 
-We welcome contributions! Feel free to fork the repository and submit a pull request.
+## REST API
+
+The API is served on the same port as the web UI. Every endpoint except `/account/validate` needs HTTP Basic authentication with `ADMIN_USERNAME` / `ADMIN_PASSWORD`.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `POST` | `/api/account/validate` | Body `{"username","password"}` → `{"success": true}` |
+| `GET` | `/api/messages?page=1&query=&from=` | Newest-first page of messages (30 per page). `query` matches sender, recipients and subject; `from` is an ISO-8601 date |
+| `GET` | `/api/messages/new?from=<ISO date>&query=` | Messages received after `from` — used for live polling |
+| `GET` | `/api/messages/:id` | Message metadata and its attachment list |
+| `GET` | `/api/messages/:id/content` | Parsed headers plus HTML and text bodies |
+| `GET` | `/api/attachments/:id/content` | Raw attachment bytes |
+| `DELETE` | `/api/messages/:id` | Delete a message |
+
+List responses include a `server_time` value; pass it back as `from` on the next poll to avoid clock-skew problems.
+
+```bash
+# list the latest messages
+curl -u root:root "http://localhost:3000/api/messages?page=1"
+
+# read one
+curl -u root:root "http://localhost:3000/api/messages/<id>/content"
+```
+
+A typical integration test sends a mail, then polls `/api/messages?page=1&query=<unique subject>` until it appears and asserts on the content.
+
+## Security notes
+
+Sandpost is a **development tool**, not a mail server.
+
+- Don't expose it to the public internet. The plain SMTP server on port 25 accepts mail from anyone who can reach it.
+- Set your own `ADMIN_USERNAME` / `ADMIN_PASSWORD`.
+- Caught HTML mail is rendered in a sandboxed frame without script execution, forms or top-level navigation, and a Content-Security-Policy blocks active content. Remote images and CSS referenced by an email are still fetched by your browser, as with any mail client.
+
+## Troubleshooting
+
+- **Port already in use / permission denied** — another program (or a local mail daemon) owns 25, 465 or 587. Stop it, or change the port variables.
+- **Error or blank page at `/` (the API still works)** — you skipped the web build step. Run `./frontend/flutter-docker.sh build web --release`.
+- **Authentication failed on 465/587** — use the same `ADMIN_USERNAME` / `ADMIN_PASSWORD`, and disable certificate verification in your client (the certificate is self-signed).
+- **Nothing starts with `npm start`** — the `.env` file is missing or the `RUN_*` flags are not `true`.
+- **Changed `.env` or compose values** — restart the server (`docker compose up -d --force-recreate`).
+
+## Development
+
+```text
+index.js            starts the API and the SMTP servers
+api/                Express REST API, auth, validation, CSV-backed storage
+smtp/               smtp-server instances + incoming-mail parsing (mailparser)
+frontend/           Flutter web UI (Provider + go_router)
+data/               runtime storage (git-ignored)
+```
+
+```bash
+# backend
+npm install && npm start
+
+# web UI (Flutter 3.44, run in Docker — no local SDK needed)
+./frontend/flutter-docker.sh pub get
+./frontend/flutter-docker.sh analyze
+./frontend/flutter-docker.sh test
+./frontend/flutter-docker.sh build web --release
+```
+
+If you already have Flutter 3.44 installed you can run the same commands with plain `flutter` from the `frontend/` folder. The server serves whatever is in `frontend/build/web`.
+
+## Alternatives
+
+- [Mailpit](https://github.com/axllent/mailpit)
+- [MailHog](https://github.com/mailhog/MailHog)
+- [Mailtrap](https://mailtrap.io/fake-smtp-server/) (hosted)
+
+## Contributing
+
+Issues and pull requests are welcome. Please run `flutter analyze` and the Flutter tests for UI changes, and keep changes focused.
+
+## License
+
+[MIT](LICENSE). The original copyright notice is retained in the license file, as the MIT license requires.
