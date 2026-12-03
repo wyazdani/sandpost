@@ -47,18 +47,30 @@ final RegExp _metaRefresh = RegExp(
 /// enforces the same from the outside; this is a second layer.)
 const String emailContentSecurityPolicy = "script-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'";
 
+final RegExp _ownLayout = RegExp(
+  r'<(table|body|style|center)\b',
+  caseSensitive: false,
+);
+
+/// True when the mail brings its own layout (a table, `<body>`, `<style>` or
+/// `<center>` wrapper). Such a mail positions itself edge to edge, so wrapping
+/// it in extra padding leaves an unwanted gap above/around its header band.
+bool hasOwnLayout(String emailHtml) => _ownLayout.hasMatch(emailHtml);
+
 /// Wraps an email's HTML in a complete document for `iframe.srcdoc`: security
-/// meta tags, links opening in a new tab, and light default typography/padding
-/// that the email's own styles can override.
+/// meta tags, links opening in a new tab, and light default typography that
+/// the email's own styles can override. Bare HTML (no layout of its own) gets
+/// a page padding so text does not touch the edges; designed mails do not.
 String buildEmailDocument(String emailHtml) {
   final String body = emailHtml.replaceAll(_metaRefresh, '');
+  final String padding = hasOwnLayout(emailHtml) ? '0' : '16px';
   return '<!doctype html><html><head><meta charset="utf-8">'
       '<meta http-equiv="Content-Security-Policy" content="$emailContentSecurityPolicy">'
       '<meta name="referrer" content="no-referrer">'
       '<base target="_blank">'
       '<style>'
       'html,body{margin:0;padding:0;}'
-      'body{padding:16px;font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;'
+      'body{padding:$padding;font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;'
       'color:#111;overflow-wrap:anywhere;}'
       'img{max-width:100%;height:auto;}'
       '</style></head><body>$body</body></html>';

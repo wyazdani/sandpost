@@ -14,6 +14,18 @@ import 'package:sandbox/utils/web_files.dart';
 
 enum MessageViewType { rendered, text, code }
 
+/// Width the rendered email is previewed at. [width] is null for "use the whole pane".
+enum PreviewDevice {
+  desktop('Desktop', null),
+  tablet('Tablet', 768),
+  mobile('Mobile', 375);
+
+  const PreviewDevice(this.label, this.width);
+
+  final String label;
+  final double? width;
+}
+
 class MessagesProvider extends ChangeNotifier {
   bool isLoading = false;
 
@@ -25,6 +37,9 @@ class MessagesProvider extends ChangeNotifier {
   DateTime? lastRequest;
 
   MessageViewType messageViewType = MessageViewType.rendered;
+
+  /// A viewing preference: it stays the same while moving between messages.
+  PreviewDevice previewDevice = PreviewDevice.desktop;
 
   String? query;
 
@@ -55,6 +70,14 @@ class MessagesProvider extends ChangeNotifier {
     required MessageViewType currentMessageviewType,
   }) {
     messageViewType = currentMessageviewType;
+    notifyListeners();
+  }
+
+  void setPreviewDevice(PreviewDevice device) {
+    if (previewDevice == device) {
+      return;
+    }
+    previewDevice = device;
     notifyListeners();
   }
 

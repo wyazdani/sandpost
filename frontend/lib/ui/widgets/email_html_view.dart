@@ -130,7 +130,12 @@ class _EmailHtmlViewState extends State<EmailHtmlView> {
       if (_disposed) {
         return;
       }
-      final double height = (document.documentElement?.scrollHeight ?? 0).toDouble();
+      final web.HTMLElement? root = document.documentElement as web.HTMLElement?;
+      // A mail wider than the frame (e.g. a 700px newsletter on the "Mobile"
+      // preview) gets a horizontal scrollbar inside the frame; reserve its
+      // height so the frame does not also grow a vertical scrollbar.
+      final double scrollbar = (root != null && root.scrollWidth > root.clientWidth) ? 17 : 0;
+      final double height = (root?.scrollHeight ?? 0).toDouble() + scrollbar;
       if (height >= _minHeight && (height - _height).abs() > 1) {
         setState(() => _height = height);
       }

@@ -76,5 +76,28 @@ void main() {
       expect(doc, contains('name="viewport"'));
       expect(doc, contains('<h1>T</h1>'));
     });
+
+    test('bare HTML gets page padding, a mail with its own layout does not', () {
+      expect(buildEmailDocument('<p>hi</p>'), contains('body{padding:16px;'));
+      expect(
+        buildEmailDocument('<table width="600"><tr><td>x</td></tr></table>'),
+        contains('body{padding:0;'),
+      );
+    });
+  });
+
+  group('hasOwnLayout', () {
+    test('detects table / body / style / center wrappers (any case)', () {
+      expect(hasOwnLayout('<TABLE><tr><td>x</td></tr></TABLE>'), isTrue);
+      expect(hasOwnLayout('<body bgcolor="#eee"><p>x</p></body>'), isTrue);
+      expect(hasOwnLayout('<style>p{color:red}</style><p>x</p>'), isTrue);
+      expect(hasOwnLayout('<center><p>x</p></center>'), isTrue);
+    });
+
+    test('is false for simple fragments', () {
+      expect(hasOwnLayout('<p>Hello <b>there</b></p><ul><li>a</li></ul>'), isFalse);
+      expect(hasOwnLayout('<div style="color:red">x</div>'), isFalse);
+      expect(hasOwnLayout('<span>tablet</span>'), isFalse);
+    });
   });
 }
