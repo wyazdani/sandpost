@@ -142,12 +142,15 @@ function handleIncomingEmail(stream, session, callback) {
 const unsecureSmtpPort = process.env.UNSECURE_SMTP_PORT;
 const smtpPort = process.env.SMTP_PORT;
 const startTLSPort = process.env.STARTTLS_PORT;
-const options = {
-	key:
-		process.env.SMTP_KEY_FILE && fs.readFileSync(process.env.SMTP_KEY_FILE),
-	cert:
-		process.env.SMTP_CERT_FILE && fs.readFileSync(process.env.SMTP_CERT_FILE),
-};
+// Only set what is configured: an explicit `key: undefined` would overwrite
+// smtp-server's built-in certificate and break TLS on both secure ports.
+const tlsFiles = {};
+if (process.env.SMTP_KEY_FILE) {
+	tlsFiles.key = fs.readFileSync(process.env.SMTP_KEY_FILE);
+}
+if (process.env.SMTP_CERT_FILE) {
+	tlsFiles.cert = fs.readFileSync(process.env.SMTP_CERT_FILE);
+}
 
 const unsecureSmtpServer = new SMTPServer({
 	secure: false,
@@ -158,9 +161,6 @@ const unsecureSmtpServer = new SMTPServer({
 		console.log('Unsecure SMTP - Client connected:', session.remoteAddress);
 		callback();
 	},
-	onError(err) {
-		console.error('Unsecure SMTP - Server error:', err);
-	},
 	onData: handleIncomingEmail,
 });
 
@@ -168,8 +168,7 @@ const smtpServer = new SMTPServer({
 	secure: true,
 	port: smtpPort,
 	banner: 'Welcome to Sandpost SMTP server',
-	key: options.key,
-	cert: options.cert,
+	...tlsFiles,
 	async onAuth(auth, session, callback) {
 		if (credentialsMatch(auth.username, auth.password)) {
 			return callback(null, { user: {} });
@@ -180,9 +179,6 @@ const smtpServer = new SMTPServer({
 		console.log('Secure SMTP - Client connected:', session.remoteAddress);
 		callback();
 	},
-	onError(err) {
-		console.error('Secure SMTP - Server error:', err);
-	},
 	onData: handleIncomingEmail,
 });
 
@@ -190,8 +186,7 @@ const startTLSServer = new SMTPServer({
 	secure: false,
 	port: startTLSPort,
 	banner: 'Welcome to Sandpost SMTP Server with STARTTLS',
-	key: options.key,
-	cert: options.cert,
+	...tlsFiles,
 	async onAuth(auth, session, callback) {
 		if (credentialsMatch(auth.username, auth.password)) {
 			return callback(null, { user: {} });
@@ -202,11 +197,28 @@ const startTLSServer = new SMTPServer({
 		console.log('STARTTLS Server - Client connected:', session.remoteAddress);
 		callback();
 	},
-	onError(err) {
-		console.error('STARTTLS Server - Server error:', err);
-	},
 	onData: handleIncomingEmail,
 });
+
+/**
+ * smtp-server reports problems as 'error' events on the server, including ones
+ * caused by a single client (a failed TLS handshake, a dropped connection).
+ * Without a listener Node ends the whole process on the first of them.
+ */
+const handleServerErrors = (server, label) => {
+	server.on('error', (err) => {
+		// A port that cannot be opened is a setup problem: keep failing loudly.
+		if (err.syscall === 'listen') {
+			throw err;
+		}
+		const client = err.meta?.remoteAddress ?? err.remote ?? 'unknown client';
+		console.error(`${label} - connection error from ${client}: ${err.code ?? ''} ${err.message}`);
+	});
+};
+
+handleServerErrors(unsecureSmtpServer, 'Unsecure SMTP');
+handleServerErrors(smtpServer, 'Secure SMTP');
+handleServerErrors(startTLSServer, 'STARTTLS Server');
 
 export {
 	unsecureSmtpServer,
